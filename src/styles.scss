@@ -1,0 +1,77 @@
+/* You can add global styles to this file, and also import other style files */
+html,
+body {
+
+  margin: 0;
+
+  min-height: 100%;
+
+}
+
+
+body {
+
+  font-family:
+    "Inter",
+    "Segoe UI",
+    sans-serif;
+
+
+  background:
+    radial-gradient(
+      circle at top,
+      #1e3a8a,
+      #020617 60%
+    );
+
+
+  color: white;
+
+  overflow-x: hidden;
+
+}
+
+
+body::before {
+
+  content: "";
+
+  position: fixed;
+
+  inset: 0;
+
+
+  background-image:
+    radial-gradient(
+      white 1px,
+      transparent 1px
+    );
+
+
+  background-size:
+    80px 80px;
+
+
+  opacity: .25;
+
+
+  animation:
+    starsMove 40s linear infinite;
+
+
+  pointer-events: none;
+
+}
+
+
+@keyframes starsMove {
+
+  from {
+    transform: translateY(0);
+  }
+
+  to {
+    transform: translateY(-300px);
+  }
+
+}
