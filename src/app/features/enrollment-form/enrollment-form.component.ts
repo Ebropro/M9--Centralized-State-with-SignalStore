@@ -1,27 +1,25 @@
-
-import { Component, inject, signal } from "@angular/core";
+import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 import {
   FormBuilder,
   FormControl,
   Validators,
   ReactiveFormsModule,
   FormArray,
-} from "@angular/forms";
+} from '@angular/forms';
 
 @Component({
-  selector: "app-enrollment-form",
+  selector: 'app-enrollment-form',
   standalone: true,
   imports: [ReactiveFormsModule], // Required—without this, Angular does not recognize form directives.
-  templateUrl: "./enrollment-form.component.html",
-  styleUrl: "./enrollment-form.component.scss",
+  templateUrl: './enrollment-form.component.html',
+  changeDetection: ChangeDetectionStrategy.Eager,
+  styleUrl: './enrollment-form.component.scss',
 })
 export class EnrollmentFormComponent {
   // inject(FormBuilder) is Angular's way of requesting a service.
   // It is similar to constructor injection in .NET (like injecting ILogger in a C# class).
   // The "private" keyword means only this class can access it.
   private fb = inject(FormBuilder);
-
-
 
   // A signal to track whether the form was submitted
   // (for showing a success message).
@@ -36,22 +34,19 @@ export class EnrollmentFormComponent {
   // Validators are rules that the value must pass before
   // the form is considered valid.
   form = this.fb.nonNullable.group({
-    studentId: [
-      "",
-      [Validators.required, Validators.pattern("^STU-[0-9]{4}$")],
-    ],
+    studentId: ['', [Validators.required, Validators.pattern('^STU-[0-9]{4}$')]],
     // ^^ Default value is an empty string.
     // ^^ Two validators:
     //    - Field is required.
     //    - Must match the pattern STU-1234.
 
-    courseId: ["", Validators.required],
+    courseId: ['', Validators.required],
 
     // Pre-filled with a default term.
-    term: ["Fall 2026", Validators.required],
+    term: ['Fall 2026', Validators.required],
 
     // Optional field (no validators).
-    notes: [""],
+    notes: [''],
 
     // Starts empty. User adds rows dynamically.
     backupCourses: this.fb.array<FormControl<string>>([]),
@@ -70,10 +65,10 @@ export class EnrollmentFormComponent {
   // Adds a new empty text input to the backup courses array.
   addBackup() {
     this.backups.push(
-      this.fb.control("", {
+      this.fb.control('', {
         nonNullable: true,
         validators: Validators.required,
-      })
+      }),
     );
   }
 
@@ -91,7 +86,7 @@ export class EnrollmentFormComponent {
       // getRawValue() always includes every field.
       const payload = this.form.getRawValue();
 
-      console.log("Enrollment payload:", payload);
+      console.log('Enrollment payload:', payload);
       this.submitted.set(true);
     } else {
       // markAllAsTouched() forces Angular to show validation errors
@@ -101,6 +96,4 @@ export class EnrollmentFormComponent {
       this.form.markAllAsTouched();
     }
   }
-
- 
 }

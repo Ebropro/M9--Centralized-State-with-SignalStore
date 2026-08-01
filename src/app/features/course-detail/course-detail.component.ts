@@ -1,11 +1,12 @@
-import { Component, input, effect } from "@angular/core";
+import { Component, input, effect, ChangeDetectionStrategy } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 @Component({
-  selector: "app-course-detail",
+  selector: 'app-course-detail',
   standalone: true,
   imports: [RouterLink],
-  templateUrl: "./course-detail.component.html",
+  changeDetection: ChangeDetectionStrategy.Eager,
+  templateUrl: './course-detail.component.html',
 })
 export class CourseDetailComponent {
   // Automatically receives the :id from the URL /courses/:id
