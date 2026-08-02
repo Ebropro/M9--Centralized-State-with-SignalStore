@@ -1,4 +1,23 @@
-<div class="instructor-layout">
+<div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
   <tms-enrollment-summary />
   <tms-enrollment-list />
+
+  <div class="chart-section">
+    @defer (on viewport; prefetch on idle(500)) {
+      <tms-analytics-chart [data]="store.entities()" />
+    } @placeholder {
+      <div class="rounded-xl border border-dashed border-gray-300 bg-gray-50 p-8 text-center text-sm text-gray-500">
+        Scroll down to view analytics...
+      </div>
+    } @loading (minimum 500ms) {
+      <div class="rounded-xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-500 shadow-sm">
+        Downloading chart engine...
+      </div>
+    } @error {
+      <div class="rounded-xl border border-red-200 bg-red-50 p-8 text-center text-sm text-red-600">
+        Failed to load chart. Check your connection.
+      </div>
+    }
+  </div>
 </div>
+
