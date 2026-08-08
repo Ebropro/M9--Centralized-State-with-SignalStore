@@ -1,3 +1,4 @@
+
 import { Component } from '@angular/core';
 import { EnrollmentListComponent } from '../enrollment-list/enrollment-list.component';
 import { EnrollmentSummaryComponent } from '../enrollment-summary/enrollment-summary.component';
@@ -16,5 +17,9 @@ export class InstructorDashboardComponent {
   // without EnrollmentListComponent/EnrollmentSummaryComponent needing to
   // change at all — they already inject the store independently.
   store = inject(EnrollmentStore);
+  
+
+ 
+
 }
 

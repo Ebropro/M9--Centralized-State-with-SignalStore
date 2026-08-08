@@ -30,6 +30,9 @@ export const EnrollmentStore = signalStore(
   })),
 
   withMethods((store, api = inject(EnrollmentService)) => ({
+
+    
+
     loadEnrollments: rxMethod<void>(
       pipe(
         tap(() => patchState(store, { isLoading: true, error: null })),
