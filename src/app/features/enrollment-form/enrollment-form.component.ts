@@ -1,3 +1,55 @@
+
+import { Component, inject, signal } from "@angular/core";
+import { FormBuilder, Validators, ReactiveFormsModule } from "@angular/forms";
+import { Router } from '@angular/router';
+import { EnrollmentService } from '../../services/enrollment.service';
+
+@Component({
+  selector: "app-enrollment-form",
+  standalone: true,
+  imports: [ReactiveFormsModule],
+  templateUrl: "./enrollment-form.component.html",
+})
+export class EnrollmentFormComponent {
+  private fb = inject(FormBuilder);
+  private api = inject(EnrollmentService);
+  private router = inject(Router);
+
+  submitted = signal(false);
+  submitting = signal(false);
+  serverError = signal<string | null>(null);
+
+  form = this.fb.nonNullable.group({
+    studentId: ["", [Validators.required, Validators.pattern("^[0-9]+$")]],
+    courseCode: ["", [Validators.required, Validators.pattern("^[A-Z]{3}-[0-9]{3}$")]],
+  });
+
+  submit() {
+    if (this.form.invalid) {
+      this.form.markAllAsTouched();
+      return;
+    }
+
+    this.submitting.set(true);
+    this.serverError.set(null);
+
+    const { studentId, courseCode } = this.form.getRawValue();
+
+    // TODO: exact call finalized once EnrollmentsController's real route is confirmed
+    this.api.create(Number(studentId), courseCode).subscribe({
+      next: () => {
+        this.submitting.set(false);
+        this.submitted.set(true);
+        setTimeout(() => this.router.navigateByUrl('/instructor'), 1200);
+      },
+      error: (err) => {
+        this.submitting.set(false);
+        this.serverError.set(err.error?.detail ?? 'Enrollment failed. Check the student ID and course code.');
+      },
+    });
+  }
+}
+
 // import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 // import {
 //   FormBuilder,
@@ -97,163 +149,3 @@
 //     }
 //   }
 // }
-
-            ///////////////// 2222222
-            
-// import { Component, inject, signal } from "@angular/core";
-// import { FormBuilder, Validators, ReactiveFormsModule } from "@angular/forms";
-// import { Router } from '@angular/router';
-// import { EnrollmentService } from '../../services/enrollment.service';
-
-// @Component({
-//   selector: "app-enrollment-form",
-//   standalone: true,
-//   imports: [ReactiveFormsModule],
-//   templateUrl: "./enrollment-form.component.html",
-// })
-// export class EnrollmentFormComponent {
-//   private fb = inject(FormBuilder);
-//   private api = inject(EnrollmentService);
-//   private router = inject(Router);
-
-//   submitted = signal(false);
-//   submitting = signal(false);
-//   serverError = signal<string | null>(null);
-
-//   form = this.fb.nonNullable.group({
-//     studentId: ["", [Validators.required, Validators.pattern("^[0-9]+$")]],
-//     courseCode: ["", [Validators.required, Validators.pattern("^[A-Z]{3}-[0-9]{3}$")]],
-//   });
-
-//   submit() {
-//     if (this.form.invalid) {
-//       this.form.markAllAsTouched();
-//       return;
-//     }
-
-//     this.submitting.set(true);
-//     this.serverError.set(null);
-
-//     const { studentId, courseCode } = this.form.getRawValue();
-
-//     this.api.create({ studentId: Number(studentId), courseCode }).subscribe({
-//       next: () => {
-//         this.submitting.set(false);
-//         this.submitted.set(true);
-//         // Navigate to the instructor dashboard — EnrollmentListComponent's
-//         // ngOnInit fires fresh on this navigation, re-running loadEnrollments()
-//         // and picking up the new Pending row from the real database.
-//         setTimeout(() => this.router.navigateByUrl('/instructor'), 1200);
-//       },
-//       error: (err) => {
-//         this.submitting.set(false);
-//         this.serverError.set(err.error?.detail ?? 'Enrollment failed. Check the student ID and course code.');
-//       },
-//     });
-//   }
-// }
-
-
-
-// // claude :
-// import { Component, inject, signal } from "@angular/core";
-// import { FormBuilder, Validators, ReactiveFormsModule } from "@angular/forms";
-// import { Router } from '@angular/router';
-// import { EnrollmentService } from '../../services/enrollment.service';
-
-// @Component({
-//   selector: "app-enrollment-form",
-//   standalone: true,
-//   imports: [ReactiveFormsModule],
-//   templateUrl: "./enrollment-form.component.html",
-// })
-// export class EnrollmentFormComponent {
-//   private fb = inject(FormBuilder);
-//   private api = inject(EnrollmentService);
-//   private router = inject(Router);
-
-//   submitted = signal(false);
-//   submitting = signal(false);
-//   serverError = signal<string | null>(null);
-
-//   form = this.fb.nonNullable.group({
-//     studentId: ["", [Validators.required, Validators.pattern("^[0-9]+$")]],
-//     courseCode: ["", [Validators.required, Validators.pattern("^[A-Z]{3}-[0-9]{3}$")]],
-//   });
-
-//   submit() {
-//     if (this.form.invalid) {
-//       this.form.markAllAsTouched();
-//       return;
-//     }
-
-//     this.submitting.set(true);
-//     this.serverError.set(null);
-
-//     const { studentId, courseCode } = this.form.getRawValue();
-
-//     // TODO: exact call finalized once EnrollmentsController's real route is confirmed
-//     this.api.create(Number(studentId), courseCode).subscribe({
-//       next: () => {
-//         this.submitting.set(false);
-//         this.submitted.set(true);
-//         setTimeout(() => this.router.navigateByUrl('/instructor'), 1200);
-//       },
-//       error: (err) => {
-//         this.submitting.set(false);
-//         this.serverError.set(err.error?.detail ?? 'Enrollment failed. Check the student ID and course code.');
-//       },
-//     });
-//   }
-// }
-
-import { Component, inject, signal } from "@angular/core";
-import { FormBuilder, Validators, ReactiveFormsModule } from "@angular/forms";
-import { Router } from '@angular/router';
-import { EnrollmentService } from '../../services/enrollment.service';
-
-@Component({
-  selector: "app-enrollment-form",
-  standalone: true,
-  imports: [ReactiveFormsModule],
-  templateUrl: "./enrollment-form.component.html",
-})
-export class EnrollmentFormComponent {
-  private fb = inject(FormBuilder);
-  private api = inject(EnrollmentService);
-  private router = inject(Router);
-
-  submitted = signal(false);
-  submitting = signal(false);
-  serverError = signal<string | null>(null);
-
-  form = this.fb.nonNullable.group({
-    studentId: ["", [Validators.required, Validators.pattern("^[0-9]+$")]],
-    courseCode: ["", [Validators.required, Validators.pattern("^[A-Z]{3}-[0-9]{3}$")]],
-  });
-
-  submit() {
-    if (this.form.invalid) {
-      this.form.markAllAsTouched();
-      return;
-    }
-
-    this.submitting.set(true);
-    this.serverError.set(null);
-
-    const { studentId, courseCode } = this.form.getRawValue();
-
-    // TODO: exact call finalized once EnrollmentsController's real route is confirmed
-    this.api.create(Number(studentId), courseCode).subscribe({
-      next: () => {
-        this.submitting.set(false);
-        this.submitted.set(true);
-        setTimeout(() => this.router.navigateByUrl('/instructor'), 1200);
-      },
-      error: (err) => {
-        this.submitting.set(false);
-        this.serverError.set(err.error?.detail ?? 'Enrollment failed. Check the student ID and course code.');
-      },
-    });
-  }
-}
