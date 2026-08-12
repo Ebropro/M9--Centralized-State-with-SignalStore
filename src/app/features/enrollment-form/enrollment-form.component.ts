@@ -1,28 +1,67 @@
 
-import { Component, inject, signal } from "@angular/core";
-import { FormBuilder, Validators, ReactiveFormsModule } from "@angular/forms";
+import { Component, inject, signal, input, effect } from '@angular/core';
+import { FormBuilder, FormControl, Validators, ReactiveFormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
+import { forkJoin, of, catchError, map } from 'rxjs';
 import { EnrollmentService } from '../../services/enrollment.service';
 
+interface EnrollResult {
+  courseCode: string;
+  success: boolean;
+  message: string;
+}
+
 @Component({
-  selector: "app-enrollment-form",
+  selector: 'app-enrollment-form',
   standalone: true,
   imports: [ReactiveFormsModule],
-  templateUrl: "./enrollment-form.component.html",
+  templateUrl: './enrollment-form.component.html',
 })
 export class EnrollmentFormComponent {
   private fb = inject(FormBuilder);
   private api = inject(EnrollmentService);
   private router = inject(Router);
 
+  // Pre-filled automatically from a query param via withComponentInputBinding
+  // (already enabled in app.config.ts since M8 Exercise 1) — navigating to
+  // /enroll?courseCode=CSE-101 fills this without any extra wiring.
+  courseCode = input<string>('');
+
   submitted = signal(false);
   submitting = signal(false);
-  serverError = signal<string | null>(null);
+  results = signal<EnrollResult[]>([]);
 
   form = this.fb.nonNullable.group({
-    studentId: ["", [Validators.required, Validators.pattern("^[0-9]+$")]],
-    courseCode: ["", [Validators.required, Validators.pattern("^[A-Z]{3}-[0-9]{3}$")]],
+    studentId: ['', [Validators.required, Validators.pattern('^[0-9]+$')]],
+    courseCode: ['', [Validators.required, Validators.pattern('^[A-Z]{3}-[0-9]{3}$')]],
+    // Captured for your own record-keeping only — EnrollStudentCommand on the
+    // real backend has no term/notes fields, so neither is ever sent to the API.
+    term: ['Fall 2026'],
+    notes: [''],
+    backupCourses: this.fb.array<FormControl<string>>([]),
   });
+
+  constructor() {
+    // Reacts if the query param value changes after this component is already alive
+    effect(() => {
+      const code = this.courseCode();
+      if (code) this.form.controls.courseCode.setValue(code);
+    });
+  }
+
+  get backups() {
+    return this.form.controls.backupCourses;
+  }
+
+  addBackup() {
+    this.backups.push(
+      this.fb.control('', { nonNullable: true, validators: Validators.pattern('^[A-Z]{3}-[0-9]{3}$') }),
+    );
+  }
+
+  removeBackup(index: number) {
+    this.backups.removeAt(index);
+  }
 
   submit() {
     if (this.form.invalid) {
@@ -31,24 +70,92 @@ export class EnrollmentFormComponent {
     }
 
     this.submitting.set(true);
-    this.serverError.set(null);
+    this.results.set([]);
 
-    const { studentId, courseCode } = this.form.getRawValue();
+    const { studentId, courseCode, backupCourses } = this.form.getRawValue();
+    const allCodes = [courseCode, ...backupCourses.filter(c => c.trim())];
 
-    // TODO: exact call finalized once EnrollmentsController's real route is confirmed
-    this.api.create(Number(studentId), courseCode).subscribe({
-      next: () => {
-        this.submitting.set(false);
-        this.submitted.set(true);
-        setTimeout(() => this.router.navigateByUrl('/instructor'), 1200);
-      },
-      error: (err) => {
-        this.submitting.set(false);
-        this.serverError.set(err.error?.detail ?? 'Enrollment failed. Check the student ID and course code.');
-      },
+    // One real enrollment call per course (primary + any backups). Each is
+    // wrapped in its own catchError so one course being full/already-enrolled
+    // doesn't wipe out results for the others — forkJoin only completes once
+    // every inner observable has emitted something, success or converted-error.
+    const calls = allCodes.map((code) =>
+      this.api.create(Number(studentId), code).pipe(
+        map((): EnrollResult => ({ courseCode: code, success: true, message: 'Enrolled' })),
+        catchError((err) =>
+          of<EnrollResult>({
+            courseCode: code,
+            success: false,
+            message: err.error?.detail ?? 'Failed',
+          }),
+        ),
+      ),
+    );
+
+    forkJoin(calls).subscribe((allResults) => {
+      this.results.set(allResults);
+      this.submitting.set(false);
+      this.submitted.set(true);
+      setTimeout(() => this.router.navigateByUrl('/instructor'), 1500);
     });
   }
-}
+}      
+         // =====================
+         // =================
+
+// import { Component, inject, signal } from "@angular/core";
+// import { FormBuilder, Validators, ReactiveFormsModule } from "@angular/forms";
+// import { Router } from '@angular/router';
+// import { EnrollmentService } from '../../services/enrollment.service';
+
+// @Component({
+//   selector: "app-enrollment-form",
+//   standalone: true,
+//   imports: [ReactiveFormsModule],
+//   templateUrl: "./enrollment-form.component.html",
+// })
+// export class EnrollmentFormComponent {
+//   private fb = inject(FormBuilder);
+//   private api = inject(EnrollmentService);
+//   private router = inject(Router);
+
+//   submitted = signal(false);
+//   submitting = signal(false);
+//   serverError = signal<string | null>(null);
+
+//   form = this.fb.nonNullable.group({
+//     studentId: ["", [Validators.required, Validators.pattern("^[0-9]+$")]],
+//     courseCode: ["", [Validators.required, Validators.pattern("^[A-Z]{3}-[0-9]{3}$")]],
+//   });
+
+//   submit() {
+//     if (this.form.invalid) {
+//       this.form.markAllAsTouched();
+//       return;
+//     }
+
+//     this.submitting.set(true);
+//     this.serverError.set(null);
+
+//     const { studentId, courseCode } = this.form.getRawValue();
+
+//     // TODO: exact call finalized once EnrollmentsController's real route is confirmed
+//     this.api.create(Number(studentId), courseCode).subscribe({
+//       next: () => {
+//         this.submitting.set(false);
+//         this.submitted.set(true);
+//         setTimeout(() => this.router.navigateByUrl('/instructor'), 1200);
+//       },
+//       error: (err) => {
+//         this.submitting.set(false);
+//         this.serverError.set(err.error?.detail ?? 'Enrollment failed. Check the student ID and course code.');
+//       },
+//     });
+//   }
+// }
+                        
+               //==========================
+               //=======================
 
 // import { Component, inject, signal, ChangeDetectionStrategy } from '@angular/core';
 // import {

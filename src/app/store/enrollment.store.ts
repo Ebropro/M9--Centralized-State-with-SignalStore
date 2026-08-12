@@ -12,8 +12,9 @@ import {
   updateEntity,
 } from '@ngrx/signals/entities';
 import { rxMethod } from '@ngrx/signals/rxjs-interop';
-import { pipe, concatMap, tap, catchError, EMPTY } from 'rxjs';
+import { pipe, concatMap, switchMap, tap, catchError, EMPTY } from 'rxjs';
 import { EnrollmentService } from '../services/enrollment.service';
+import { LiveSyncService } from '../services/live-sync.service';
 import { Enrollment } from '../models/enrollment.model';
 
 export const EnrollmentStore = signalStore(
@@ -29,10 +30,11 @@ export const EnrollmentStore = signalStore(
     ),
   })),
 
-  withMethods((store, api = inject(EnrollmentService)) => ({
-
-    
-
+  withMethods((
+    store,
+    api = inject(EnrollmentService),
+    sync = inject(LiveSyncService),
+  ) => ({
     loadEnrollments: rxMethod<void>(
       pipe(
         tap(() => patchState(store, { isLoading: true, error: null })),
@@ -47,10 +49,8 @@ export const EnrollmentStore = signalStore(
         )
       )
     ),
-
-    // NOTE: id is `number` here, not `string` — corrected to match the real
-    // backend's int Enrollment.Id (see enrollment.model.ts for the full
-    // explanation of this fix).
+    // NOTE: id is `number` here, not `string` — corrected to match the real 
+    // backend's int Enrollment.Id (see enrollment.model.ts for explanation).
     approveEnrollment: rxMethod<number>(
       pipe(
         tap(id => {
@@ -65,6 +65,23 @@ export const EnrollmentStore = signalStore(
             })
           )
         )
+      )
+    ),
+
+    // M9 -3: bridges SignalR push events into store state.
+    // Note this uses `id` as a NUMBER internally (updateEntity matches 
+    // real int-based Enrollment.id), even though SignalR transmits it as a
+    // string over the wire — converted here at the boundary.
+    listenForLiveUpdates: rxMethod<void>(
+      pipe(
+        tap(() => sync.connect()),
+        switchMap(() => sync.events$),
+        tap(event => {
+          patchState(
+            store,
+            updateEntity({ id: Number(event.id), changes: { status: event.status } })
+          );
+        })
       )
     ),
   }))

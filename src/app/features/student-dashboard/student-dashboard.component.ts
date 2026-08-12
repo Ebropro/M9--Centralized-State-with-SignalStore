@@ -1,5 +1,17 @@
-import { rxResource } from '@angular/core/rxjs-interop';
-import { CourseService } from '../../services/course.service';
+import {
+  rxResource,
+  toSignal,
+} from '@angular/core/rxjs-interop';
+
+import {
+  Subject,
+  debounceTime,
+  distinctUntilChanged,
+  switchMap,
+  map,
+  startWith,
+} from 'rxjs';
+
 import {
   inject,
   Component,
@@ -8,11 +20,11 @@ import {
   effect,
   ChangeDetectionStrategy,
 } from '@angular/core';
+
+import { CourseService } from '../../services/course.service';
 import { CourseCardComponent } from '../../ui/course-card/course-card.component';
 import { Course } from '../../models/course.model';
 
-// The @Component decorator tells Angular:
-// "This class is a visual component."
 @Component({
   selector: 'app-student-dashboard',
   standalone: true,
@@ -22,7 +34,7 @@ import { Course } from '../../models/course.model';
   styleUrl: './student-dashboard.component.scss',
 })
 export class StudentDashboardComponent {
-  // Angular injects the CourseService singleton instance
+
   private api = inject(CourseService);
 
   // Student information
@@ -30,9 +42,40 @@ export class StudentDashboardComponent {
 
   earnedCredits = signal(45);
 
-  // Automatically changes when earnedCredits changes
+  // Search
+  searchTerm = signal('');
+
+  private search$ = new Subject<string>();
+
+  filteredCourses = toSignal(
+    this.search$.pipe(
+      startWith(''),
+      debounceTime(300),
+      distinctUntilChanged(),
+
+      switchMap(term =>
+        this.api.getAll().pipe(
+          map(courses => {
+            const search = term.trim().toLowerCase();
+
+            return courses.filter(course =>
+              course.title.toLowerCase().includes(search) ||
+              course.code.toLowerCase().includes(search)
+            );
+          })
+        )
+      )
+    ),
+    { initialValue: [] as Course[] }
+  );
+
+  courseCount = computed(() => this.filteredCourses().length);
+
+  // Graduation status
   graduationStatus = computed(() =>
-    this.earnedCredits() >= 120 ? 'Eligible for Graduation' : 'In Progress',
+    this.earnedCredits() >= 120
+      ? 'Eligible for Graduation'
+      : 'In Progress'
   );
 
   // Live API course catalogue
@@ -40,17 +83,13 @@ export class StudentDashboardComponent {
     stream: () => this.api.getAll(),
   });
 
-  // Stores the selected course after clicking Enroll
+  // Selected course after clicking Enroll
   selectedCourse = signal<Course | null>(null);
 
-  // Controls whether the notification toast is visible
+  // Controls notification toast
   showEnrollmentToast = signal(false);
 
   constructor() {
-    // Watches selectedCourse changes
-    // When a new enrollment happens:
-    // 1. Show toast
-    // 2. Hide automatically after 4 seconds
 
     effect(() => {
       const course = this.selectedCourse();
@@ -63,17 +102,29 @@ export class StudentDashboardComponent {
         }, 4000);
       }
     });
+
   }
 
   // Adds 3 credits when registering
   registerForClass() {
-    this.earnedCredits.update((c) => c + 3);
+    this.earnedCredits.update(c => c + 3);
   }
 
-  // Called when the Enroll button on a course card is clicked
+  // Search handler
+  onSearch(event: Event) {
+    const input = event.target as HTMLInputElement;
+
+    this.searchTerm.set(input.value);
+    this.search$.next(input.value);
+  }
+
+  // Called when Enroll is clicked
   handleEnroll(course: Course) {
     this.selectedCourse.set(course);
 
-    console.log('Enrollment requested for:', course.title);
+    console.log(
+      'Enrollment requested for:',
+      course.title
+    );
   }
 }
